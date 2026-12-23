@@ -1,0 +1,660 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="v14-view-build" content="20261223-v21">
+<meta name="color-scheme" content="dark">
+<title>⚓ 직감 관제탑 · 보기 전용</title>
+<!--
+  [2026-11-25 사령관 지시 M16 · M16-1] 보기 전용 관제탑 — 회사 PC 창문.
+  · 버튼·입력칸·서버로 보내는 요청 없음. 읽기만 한다(주문은 폰에서).
+  · 자료 = 공개 저장소 v14-feed 의 요약 파일(관제탑 서버가 1분마다 올림). 관제탑 서버에는 직접 붙지 않는다.
+  · 실시간 가격 = 관제탑과 같은 바이낸스 공개 시세 연결(/market/ws/… — 옛 /ws/… 주소는 연결만 되고 값이 안 옴) →
+    막히면 바이낸스 공개 가격 주소를 2초마다 → 둘 다 안 되면 요약 파일 가격.
+  · [2026-12-02 M17-3 · 3-1] 30분 그림 = 체결가 1분봉(공개 1분봉 주소 + 실시간 1분봉 흐름) · 오른쪽 위·아래 숫자 = 그 30분의 실제 최고·최저. 큰 숫자는 그대로 표시가.
+  · [2026-12-23 사령관 지시 — 새 디자인(표시 전용 개편)] 겉모습(색·글씨·배치)만 새 시안으로. 읽는 자료·계산·갱신 주기는 그대로.
+    보이는 것(위에서 아래): 머리 띠(보기 전용 · 마지막 갱신) → 한 판(지금 할 일 띠 + 시세 + 30분 그림 + 보조지표 + 네 칸: 바람 · BB 위치 · 흐름 · 나스닥) → 직감 거래(롱·숏 가능 여부 → 자리 지도 → 가능 구간 숫자 → 규칙 줄).
+    색의 뜻은 고정: 초록 = 롱·가능 · 빨강 = 숏·금지 · 노랑 = 주의·지금 가격 · 파랑 = BB. 가장 작은 글씨 12px. 글꼴 = IBM Plex(웹폰트 — 못 받으면 system-ui).
+    자리 지도 = 옛 '지금 가격의 자리' 띠와 같은 값(요약 파일 구간 · 지금 가격만 실시간). 이 페이지에는 입력 칸이 없으므로 '내 주문' 줄은 없다.
+  · [2026-12-23 사령관 보정 지시 1·4·5] 머리 영역(보라 빛 · 레이더 점 · 큰 상태 글씨 · 상태 칩 · 신조 — 금액·수량·판 기록 없음 · 지켜본 시간은 요약 파일에 없어 watch 칩으로) ·
+    좁은 화면은 폰 시안의 구성과 순서(얇은 머리 → 가격 · 그림 → 지금 할 일 + 자리 지도 → 바람과 BB 위치 → 지표 → 나스닥 → 신조) ·
+    바람 칸은 "큰 ↑ +4.4% · 작은 ↓ −1.2%" 한 줄 + 보충 한 줄, 뜻풀이는 눌렀을 때만 펼침(브라우저 기본 펼침 하나 — 스크립트·보내는 요청 없음).
+-->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* [v21 · 사령관 지시 12-23] 이 페이지는 스스로 어두운 화면이라고 브라우저에 알린다(머리의 color-scheme 선언 + 아래 두 줄) — 폰 브라우저(삼성 인터넷 등)의 다크 모드가 색을 다시 바꾸지 않게. 색 값은 그대로 */
+@media(prefers-color-scheme:dark){ :root{color-scheme:dark} }
+:root{color-scheme:dark; --bg:#070a12; --panel:#0e1320; --line:#1e2636; --inset:#151c2c; --row:#182033; --deep:#090d18; --fg:#f4efe4; --muted:#98a2b5; --mid:#b4bccb; --acc:#98a2b5;
+  --long:#5fe0a0; --long-bg:#0f2a1f; --short:#ff6f5e; --short-ink:#ff8676; --short-bg:#33161a; --warn:#ffc46b; --warn-bg:#33240f; --warn-ink:#1a1204; --blue:#8fb6ff; --blue-bg:#16233f; --stop:#b3261e;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Consolas,monospace; --font:"IBM Plex Sans KR",system-ui,"Malgun Gothic",sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0; background:var(--bg); color:var(--fg); font-family:var(--font); font-size:14px; font-variant-numeric:tabular-nums}
+body{min-height:100vh}
+.g{color:var(--long)} .r{color:var(--short-ink)} .m{color:var(--muted)} .bl{color:var(--blue)} .mono{font-family:var(--mono)} .muted{color:var(--muted)}
+/* 머리 영역 — 시안 그대로: 위 왼쪽에서 번지는 보라 빛 · 레이더 점 + 가장 큰 상태 글씨 · 상태 칩 · 신조. 금액·수량·판 기록은 넣지 않는다 */
+.head{background:radial-gradient(120% 160% at 12% -40%, #3a2a8c 0%, #1a1640 38%, #070a12 72%); border-bottom:1px solid var(--line); padding:30px 32px}
+.head-in{max-width:1320px; margin:0 auto; display:flex; flex-wrap:wrap; gap:24px 36px; align-items:stretch}
+.h-l{flex:6 1 520px; min-width:0; display:flex; flex-direction:column; gap:18px}
+.h-r{flex:4 1 380px; min-width:0; display:flex; flex-direction:column; justify-content:flex-end}
+.h-bar{display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px}
+.kicker{font-size:13px; font-weight:600; letter-spacing:.14em; color:#b9b2e6}
+.h-hero{display:flex; align-items:center; gap:22px; min-width:0}
+.radar{position:relative; width:64px; height:64px; flex:none}
+.radar span{position:absolute; border-radius:50%}
+.radar .r1{inset:0; border:1px solid #4a4390} .radar .r2{inset:12px; border:1px solid #5d55ad} .radar .dot{inset:25px; background:var(--warn)}
+.radar .ping{inset:20px; border:2px solid var(--warn); animation:ping 2.4s ease-out infinite}
+@keyframes ping{from{transform:scale(1); opacity:.7} to{transform:scale(2.6); opacity:0}}
+@media (prefers-reduced-motion: reduce){ .radar .ping{animation:none} }
+.h-sub{font-size:13px; color:var(--mid)}
+#state{margin:2px 0 0; font-size:68px; font-weight:700; letter-spacing:-.045em; line-height:1.05; word-break:keep-all}
+.h-chips{display:flex; flex-wrap:wrap; gap:8px}
+.chip{display:inline-flex; align-items:center; gap:8px; border-radius:999px; padding:7px 14px; font-size:13px; font-weight:600; white-space:nowrap; border:1px solid #ffffff2a; color:var(--fg)}
+.chip::before{content:""; width:8px; height:8px; border-radius:50%; background:var(--muted)}
+.chip.nodot::before{display:none}
+.chip[data-tone="ok"]::before{background:var(--long)}
+.chip[data-tone="warn"]{background:var(--warn-bg); color:var(--warn); border-color:transparent} .chip[data-tone="warn"]::before{background:var(--warn)}
+.chip[data-tone="bad"]{background:var(--short-bg); color:var(--short-ink); border-color:transparent} .chip[data-tone="bad"]::before{background:var(--short)}
+.creed{border-left:2px solid var(--warn); padding-left:16px}
+#cheer{font-size:18px; font-weight:700; letter-spacing:-.01em; margin-bottom:6px} #cheer:empty{display:none}
+.creed-t{font-size:13px; line-height:1.7; color:var(--mid)}
+main{max-width:1384px; margin:0 auto; padding:20px 32px 40px; display:flex; flex-direction:column; gap:20px}
+.card{background:var(--panel); border:1px solid var(--line); border-radius:22px; min-width:0}
+h2{margin:0; font-size:13px; font-weight:600; color:var(--muted)}
+h2.ph{display:none}
+/* 지금 할 일 띠 — 판 맨 위 · 상태에 따라 색: 칼날(금지) 빨강 · 자리 완성(가능) 초록 + 한 번 깜빡임 · 볼 준비·확인 중(주의) 노랑 · 쉬기·자료 없음은 색 없음 */
+#now-card{overflow:hidden}
+#do-card{padding:14px 24px; background:var(--inset); color:var(--fg)}
+#do-card[data-box="long"],#do-card[data-box="short"]{background:var(--warn); color:#1a1204}
+#do-card[data-box="long-done"],#do-card[data-box="short-done"]{background:var(--long); color:#06170e}
+#do-card[data-box="knife"]{background:var(--stop); color:#ffffff}
+#do{display:flex; flex-wrap:wrap; align-items:baseline; column-gap:14px; row-gap:4px; font-size:14px; line-height:1.45; color:inherit; font-weight:600}
+#do .do-k{font-size:12px; font-weight:600; letter-spacing:.1em; opacity:.85; white-space:nowrap} #do .do-path{min-width:0; word-break:keep-all} #do .do-path i{font-style:normal; opacity:.6; margin:0 6px}
+#do b.do-act{font-size:24px; font-weight:700; letter-spacing:-.02em; color:inherit}
+#do small{font-size:13px; font-weight:600; opacity:.9} #do small.do-at{margin-left:auto; font-weight:500; white-space:nowrap}
+#do small.do-help{flex:1 0 100%; font-size:12px; font-weight:500}
+#do-card.do-flash{animation:do-flash 1.4s ease-in-out 1} @keyframes do-flash{0%,100%{filter:none} 40%{filter:brightness(1.35)}}
+@media (prefers-reduced-motion: reduce){ #do-card.do-flash{animation:none} }
+/* 시세 · 30분 그림 · 보조지표 — [사령관 지시 12-23] 세 칸의 윗선·아랫선을 맞춘다: 그림 높이 = 지표 표 높이(그림 아래 글씨 줄까지 포함해 표의 마지막 줄과 끝이 맞음) · 그림은 가로로 길게(가로:세로 2.5:1 이상) · 가격 칸은 글씨 폭만큼만 */
+.pc{display:grid; grid-template-columns:auto minmax(0,1fr) minmax(0,380px); gap:20px 32px; padding:26px 24px 24px; align-items:stretch}
+#price-card{min-width:0; display:flex; flex-direction:column}
+#px{font-size:72px; font-weight:700; letter-spacing:-.05em; line-height:1.05; margin-top:6px; white-space:nowrap}
+#px .dec{font-size:34px; color:var(--muted)}
+#px-src{font-weight:400; margin-left:6px}
+#px-src[data-st="live"]{color:var(--long)}
+#px-src[data-st="live"]::before{content:""; display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--long); margin-right:5px; vertical-align:1px}
+#width{font-size:13px; line-height:20px; color:var(--muted); margin-top:auto; padding-top:10px}
+.pc-chart{min-width:0; display:flex; flex-direction:column}
+#chart{display:block; width:100%; flex:1 1 0; height:0; min-height:150px}
+.cf{display:flex; justify-content:space-between; gap:8px; margin-top:6px; font-size:12px; line-height:20px; color:var(--muted); white-space:nowrap} .cf b{font-family:var(--mono); font-weight:600; color:var(--mid)}
+.ind-w{min-width:0}
+.rows{font-size:15px}
+.row{display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 10px; padding:10px 0; border-bottom:1px solid var(--row)}
+.row:first-child{padding-top:0} .row:last-child{border-bottom:0; padding-bottom:0}
+.row .k{color:var(--muted); white-space:nowrap} .row .v{font-family:var(--mono); font-size:14px; line-height:20px; text-align:right; margin-left:auto; white-space:nowrap} .row .k{line-height:20px} .row small{font-size:12px}   /* 값이 한 줄에 안 들어가면 이름 아래 줄 오른쪽으로 */
+.bbw{color:var(--muted); white-space:nowrap} .bbw-narrow{color:var(--warn); white-space:nowrap}   /* [M17-3] BB 줄 끝 밴드 폭(%) — 회색 기본 · 문턱 미만이면 노란 글씨만 */
+.row.bb .v{flex:1 0 100%; font-size:13px}   /* BB 줄: 이름 아래 한 줄에 숫자 셋과 폭(좁은 칸에서도 안 잘리게) */
+/* 네 칸 — 바람 · BB 위치 · 흐름 · 나스닥. 칸마다 작은 제목 / 큰 결론 한 줄 / 작은 보충 한 줄(글은 요약 파일 값 그대로) */
+.cells{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:1px; background:var(--line); border-top:1px solid var(--line)}
+.cell{background:var(--panel); padding:16px 24px; min-width:0}
+.c-k{font-size:12px; font-weight:600; color:var(--muted)}
+.c-v{font-size:22px; font-weight:700; letter-spacing:-.02em; line-height:1.35; margin-top:4px; word-break:keep-all}
+.c-v i{font-style:normal; color:var(--muted); font-weight:400}
+#wind .c-v{font-size:19px; line-height:33px; white-space:nowrap}
+.c-note{font-size:15px; font-weight:600; color:var(--muted); letter-spacing:0}
+.c-s{font-size:12px; line-height:1.55; color:var(--mid); margin-top:4px; word-break:keep-all}
+.c-s small{font-size:12px; color:var(--muted)} .c-s span.ln{display:block}
+/* 바람 뜻풀이 — 눌렀을 때만 펼쳐진다(브라우저 기본 펼침 · 스크립트 없음 · 보내는 것 없음) */
+.w-more{margin-top:6px; font-size:12px; line-height:1.55; color:var(--muted)}
+.w-more summary{display:inline-flex; align-items:center; min-height:24px; cursor:pointer; color:var(--mid); font-weight:600; list-style:none}
+.w-more summary::-webkit-details-marker{display:none}
+.w-more summary::after{content:"▾"; margin-left:6px; color:var(--muted)} .w-more[open] summary::after{content:"▴"}
+.w-more p{margin:4px 0 0; word-break:keep-all}
+.w-up{color:var(--long)} .w-down{color:var(--short-ink)} .w-none,.w-flat{color:var(--fg)}
+.f-warn{color:var(--warn)} .f-none{color:var(--muted)}
+.t-tight{color:var(--long)} .t-loose{color:var(--mid)} .t-big{color:var(--warn); font-size:12px; font-weight:600; letter-spacing:0}
+.t-same{color:var(--long); font-weight:700} .t-opp{color:var(--short-ink); font-weight:700} .t-flat{color:var(--muted); font-weight:600}
+/* 직감 거래 — 롱·숏 가능 여부 → 자리 지도 → 가능 구간 숫자 → 규칙 줄 */
+#sig-card{padding:24px; display:flex; flex-direction:column; gap:16px}
+.sig{display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 14px}
+.sig-big{font-size:30px; font-weight:700; letter-spacing:-.03em; white-space:nowrap} .sig-big i{font-style:normal; font-weight:400; color:var(--muted)}
+.sw{font-size:14px; color:var(--mid); word-break:keep-all}
+.map{background:var(--deep); border:1px solid var(--line); border-radius:16px; padding:16px 18px 14px}
+.map-h{display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 12px; font-size:12px; color:var(--muted)} .map-h b{font-weight:600}
+.map-b{position:relative; margin-top:10px; padding-top:34px}
+.map-now{position:absolute; top:0; white-space:nowrap; background:var(--warn); color:#1a1204; border-radius:6px; padding:2px 10px; font-family:var(--mono); font-size:13px; font-weight:600}
+.map-pin{position:absolute; top:26px; bottom:0; width:2px; margin-left:-1px; background:var(--warn); z-index:1}
+.track{position:relative; height:46px; border-radius:10px; overflow:hidden; background:var(--deep)}
+.track i{position:absolute; top:0; bottom:0; display:flex; align-items:center; justify-content:center; font-style:normal; font-size:15px; font-weight:700; white-space:nowrap; overflow:hidden}
+.track i + i{border-left:3px solid var(--deep)}
+.track i.s{background:var(--short); color:#1a0d0a} .track i.l{background:var(--long); color:#06170e}
+.track i.b{background:linear-gradient(180deg,var(--long) calc(50% - 1px),var(--deep) calc(50% - 1px),var(--deep) calc(50% + 1px),var(--short) calc(50% + 1px))}   /* 둘 다 가능 — 위 초록 · 아래 빨강 · 사이 2px 틈 · 가운데 글자 */
+.track i.b em{position:relative; z-index:2; font-style:normal; font-size:13px; font-weight:600; line-height:20px; background:var(--deep); color:var(--fg); border-radius:999px; padding:2px 12px}
+.track i.n{background:#1a2132; color:var(--muted); font-size:13px; font-weight:600}
+.track i.al{justify-content:flex-start; padding-left:16px} .track i.ar{justify-content:flex-end; padding-right:16px}
+.map-ends{position:relative; height:20px; margin-top:6px; font-family:var(--mono); font-size:12px; color:var(--muted)}
+.map-ends span{position:absolute; top:0; white-space:nowrap} .map-ends span.only-p{display:none}
+.lane{position:relative; height:10px; border-radius:5px; background:var(--inset); margin-top:8px; overflow:hidden}
+.lane i{position:absolute; top:0; bottom:0; min-width:6px; border-radius:5px}
+.lane i.long{background:var(--long)} .lane i.short{background:var(--short)}
+.lane-cap{display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 12px; font-size:12px; color:var(--muted); margin-top:6px}
+.cap{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 10px; font-family:var(--mono); font-size:13px; margin-top:16px}
+.cap b{font-family:var(--font); font-weight:600}
+.line{font-size:13px; line-height:1.6; color:var(--muted)} .line + .line{margin-top:2px}
+.line span{white-space:nowrap} .line b{color:var(--fg); font-weight:500}
+.line .macro{color:var(--warn)}
+@media(max-width:1399px){ #px{font-size:64px} #px .dec{font-size:30px} }
+@media(max-width:1280px){
+  #state{font-size:52px}
+  .pc{grid-template-columns:auto minmax(0,1fr)} .ind-w{grid-column:1 / -1}   /* 폭이 모자라면 지표 표를 아래로 내리고 두 줄로 — 그림은 가로로 길게 유지 */
+  #chart{flex:none; height:auto; min-height:0; aspect-ratio:3 / 1}
+  .rows{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:32px} .row:first-child{padding-top:10px} .row:last-child{padding-bottom:10px}
+}
+@media(max-width:1100px){ .cells{grid-template-columns:repeat(2,minmax(0,1fr))} }
+/* 좁은 화면 — 폰 시안의 구성과 순서: 얇은 머리(제목 · 갱신 + 상태 글씨 한 줄) → 큰 가격 · 30분 그림 → 지금 할 일(띠 + 롱·숏 + 자리 지도 + 가능 구간 + 규칙 줄) → 바람과 BB 위치 · 흐름 → 지표 → 나스닥 → 상태 칩 · 신조.
+   묶는 틀(머리·판)은 풀고(display:contents) 조각마다 순서(order)를 준다 — 요소·글·값은 넓은 화면과 같다 */
+@media(max-width:720px){
+  body{display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); align-content:start; padding:14px 16px 28px}
+  .head,.head-in,.h-l,main,#now-card,.pc,.cells,#sig-card{display:contents}
+  .h-bar,.h-hero,#price-card,.pc-chart,#do-card,#sig,#bar,#rule,#flow,.ind-w,#nas,.h-chips,.h-r{grid-column:1 / -1; min-width:0}
+  #sig-card > h2,.h-sub{display:none}
+  .h-bar{order:1} .kicker{font-size:13px}
+  .h-hero{order:2; margin-top:10px; gap:10px}
+  .radar{width:22px; height:22px} .radar .r1{display:none} .radar .r2{inset:0} .radar .dot{inset:7px} .radar .ping{inset:5px}
+  #state{margin:0; font-size:22px; letter-spacing:-.02em; line-height:1.25}
+  #price-card{order:3; margin-top:16px; padding:0 2px}
+  #price-card{display:block} #width{margin-top:8px; padding-top:0}
+  #px{font-size:68px; margin-top:2px} #px .dec{font-size:34px}
+  .pc-chart{order:4; margin-top:12px} #chart{aspect-ratio:5 / 2}
+  .rows{display:block} .row{padding:10px 0} .row:first-child{padding-top:10px} .row:last-child{padding-bottom:10px}
+  .track i.b em{font-size:12px; padding:2px 8px}
+  #do-card{order:5; margin-top:16px; padding:14px 18px; border-radius:20px 20px 0 0}
+  #do b.do-act{font-size:20px} #do small.do-at{margin-left:0}
+  #sig,#bar,#rule{background:var(--panel); border-left:1px solid var(--line); border-right:1px solid var(--line); padding:0 18px}
+  #sig{order:6; padding-top:16px} #bar{order:7; padding-top:14px} #rule{order:8; padding-top:14px; padding-bottom:18px; border-bottom:1px solid var(--line); border-radius:0 0 20px 20px}
+  .sig-big{font-size:26px} .map{padding:14px 14px 12px} .track{height:40px} .track i{font-size:14px}
+  .cap{grid-template-columns:minmax(0,1fr); gap:8px; margin-top:12px} .cap span{display:flex; justify-content:space-between; align-items:baseline; gap:10px; background:var(--inset); border-radius:12px; padding:10px 12px; font-size:13px} .cap span b{font-size:12px}
+  .map-ends span.only-w{display:none} .map-ends span.only-p{display:block}
+  .line span{white-space:normal; word-break:keep-all}
+  .cell{padding:16px 18px; border:1px solid var(--line)}
+  #wind{order:9; margin-top:12px; border-right:0; border-bottom:0; border-radius:20px 0 0 0; padding-right:8px}
+  #wind .c-v{font-size:17px; line-height:30px; white-space:normal}
+  #bbpos{order:10; margin-top:12px; border-left:0; border-bottom:0; border-radius:0 20px 0 0; padding-left:8px}
+  #bbpos .c-v{font-size:17px; line-height:30px}
+  #flow{order:11; border-top:0; border-radius:0 0 20px 20px; padding-top:4px}
+  #flow .c-v{font-size:18px}
+  .ind-w{order:12; margin-top:12px; background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:16px 18px 8px}
+  h2.ph{display:block; font-size:12px; margin-bottom:4px}
+  #nas{order:13; margin-top:12px; border-radius:20px}
+  #nas .c-v{font-size:20px}
+  .h-chips{order:30; margin-top:16px}
+  .h-r{order:31; margin-top:20px}
+  .creed{border-left:0; padding-left:0; text-align:center} .creed::before{content:""; display:block; width:28px; height:2px; background:var(--warn); margin:0 auto 12px}
+  #cheer{font-size:15px}
+}
+@media(max-width:480px){
+  .row.bb .v{font-size:12px} .row .v{white-space:normal}   /* 폰: BB 숫자 글씨만 한 단계 작게(가장 작은 글씨 12px) · 아주 좁으면 띄어쓰기에서 줄 바꿈 */
+}
+</style>
+</head>
+<body>
+<header class="head">
+  <div class="head-in">
+    <div class="h-l">
+      <div class="h-bar">
+        <div class="kicker">직감 관제탑</div>
+        <span class="chip" id="chip-age" data-tone="">마지막 갱신 —</span>
+      </div>
+      <div class="h-hero">
+        <div class="radar" aria-hidden="true"><span class="ping"></span><span class="r1"></span><span class="r2"></span><span class="dot"></span></div>
+        <div>
+          <div class="h-sub">직감 봇 · 보기 전용</div>
+          <h1 id="state">불러오는 중…</h1>
+        </div>
+      </div>
+      <div class="h-chips">
+        <span class="chip nodot" id="chip-sig">롱 — · 숏 —</span>
+        <span class="chip" id="chip-watch" data-tone="">watch —</span>
+        <span class="chip nodot">보기 전용 · 주문은 폰에서</span>
+      </div>
+    </div>
+    <div class="h-r">
+      <div class="creed">
+        <div id="cheer"></div>
+        <div class="creed-t">내 운명에 부자라고 적혀 있는지는 모른다<br>하지만 나는 내 힘으로 반드시 부자가 된다<br>그 길을 증명하기 위해, 오늘도 기록한다</div>
+      </div>
+    </div>
+  </div>
+</header>
+<main>
+  <section class="card" id="now-card">
+    <div id="do-card" data-box="none"><div id="do"></div></div>
+    <div class="pc">
+      <div id="price-card">
+        <h2>시세 · 지표 <span id="px-src" data-st=""></span></h2>
+        <div id="px">—</div>
+        <div id="width"></div>
+      </div>
+      <div class="pc-chart">
+        <canvas id="chart" role="img" aria-label="최근 30분 가격 선(체결가)과 롱·숏 가능 구간 · BB 선"></canvas>
+        <div id="chart-foot" class="cf"><span>30분 전</span><span>최저 —</span><span>최고 —</span><span>지금</span></div>
+      </div>
+      <div class="ind-w"><h2 class="ph">지표</h2><div id="ind" class="rows"></div></div>
+    </div>
+    <div class="cells">
+      <div class="cell" id="wind"></div>
+      <div class="cell" id="bbpos"></div>
+      <div class="cell" id="flow"></div>
+      <div class="cell" id="nas"></div>
+    </div>
+  </section>
+  <section class="card" id="sig-card">
+    <h2>직감 거래 — 롱·숏</h2>
+    <div id="sig"></div>
+    <div id="bar"></div>
+    <div id="rule"></div>
+  </section>
+</main>
+<script>
+"use strict";
+const POLL_MS = 30000, MIN_MS = 60000, READY_MS = 50000, ROLL_BACK = 8, WARN_MIN = 3, BAD_MIN = 10;
+const WS_URL = "wss://fstream.binance.com/market/ws/btcusdt@markPrice@1s";      // 큰 숫자(표시가 · 1초) — 관제탑과 같은 주소(옛 /ws/… 는 연결만 되고 값이 안 옴)
+const REST_URL = "https://fapi.binance.com/fapi/v1/ticker/price?symbol=BTCUSDT";  // 웹소켓이 막혔을 때 2초마다
+const KWS_URL = "wss://fstream.binance.com/market/ws/btcusdt@kline_1m";         // [M17-3 · 3-1] 30분 그림 = 체결가 1분봉 흐름(관제탑 그림과 같은 주소)
+const SEED_URL = "https://fapi.binance.com/fapi/v1/klines?symbol=BTCUSDT&interval=1m&limit=31";   // 30분 그림의 지난 값 — 체결가 1분봉(관제탑 그림과 같은 주소)
+const LIVE_OK_MS = 5000, POLL_OK_MS = 6000, REST_MS = 2000, SPAN_MS = 30 * 60000;
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = (v, n) => v == null ? "—" : Number(v).toLocaleString("en-US", {minimumFractionDigits:n, maximumFractionDigits:n});
+const pct = v => v == null ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v).toFixed(2) + "%";
+// 자료 주소 — 이 페이지가 놓인 곳(<계정>.github.io/<저장소>/)에서 저장소를 알아낸다. 관제탑·사설망 주소는 쓰지 않는다.
+function feedBase(loc){
+  const q = new URLSearchParams(loc.search).get("feed");
+  if(q && /^https:\/\/raw\.githubusercontent\.com\/[\w.-]+\/[\w.-]+\/[\w.-]+\/?$/.test(q)) return q.replace(/\/?$/, "/");
+  const m = String(loc.hostname).match(/^([a-z0-9-]+)\.github\.io$/i), repo = String(loc.pathname).split("/").filter(Boolean)[0];
+  return m && repo ? `https://raw.githubusercontent.com/${m[1]}/${repo}/main/` : null;
+}
+// 갱신 상태 — 3분 넘게 안 바뀌면 노랑 '갱신 늦음' · 10분 넘으면 빨강 '서버 확인 필요'
+function ageState(ageMs){
+  if(ageMs == null) return ["bad", "자료 없음 · 서버 확인 필요"];
+  const m = Math.max(0, Math.floor(ageMs / 60000)), t = m < 1 ? "방금" : m + "분 전";
+  if(m >= BAD_MIN) return ["bad", "서버 확인 필요 · 마지막 갱신 " + t];
+  if(m >= WARN_MIN) return ["warn", "갱신 늦음 · 마지막 갱신 " + t];
+  return ["ok", "마지막 갱신 " + t];
+}
+// 가격 고르기 — 실시간(웹소켓) > 2초 갱신(공개 가격 주소) > 관제탑 값(요약 파일)
+function pickPrice(now, liveP, liveAt, restP, restAt, doc){
+  if(liveP != null && now - liveAt < LIVE_OK_MS) return {p:liveP, st:"live", src:"실시간"};
+  if(restP != null && now - restAt < POLL_OK_MS) return {p:restP, st:"rest", src:"2초 갱신"};
+  if(doc && doc.price != null){ const m = Math.max(0, Math.floor((now - doc.at) / 60000)); return {p:doc.price, st:"doc", src:`관제탑 값(${m < 1 ? "방금" : m + "분 전"})`}; }
+  return {p:null, st:"", src:"가격 없음"};
+}
+function sigOpen(d, k){ return !!(((d.signal || {})[k] || {}).open); }
+// 롱·숏 한 줄의 이유 — 관제탑 jdWhy 와 같은 규칙(서버가 만든 방향별 결론 글에서)
+function why(d){
+  const g = d.signal || {}, hl = (g.long || {}).head || "", hs = (g.short || {}).head || "", lo = sigOpen(d, "long"), sh = sigOpen(d, "short");
+  if(g.night) return "밤 시간 — 새 주문 안 받음";
+  if(lo && sh) return hl + " · " + hs;
+  if(lo) return hl;
+  if(sh) return hs;
+  const cut = t => { const i = t.indexOf(" — "); return i >= 0 ? t.slice(i + 3) : t; };
+  if(hl && cut(hl) === cut(hs)) return cut(hl);
+  const brief = t => cut(t).replace(/^현재가가 /, "").replace(/ 가능$/, "");
+  return (hl && hs) ? `롱은 ${brief(hl)} · 숏은 ${brief(hs)}` : "지금 받는 가격 구간 밖 — 아래 막대 참고";
+}
+// [새 디자인] 직감 거래 머리 — 큰 글씨 '롱 ○/✕ / 숏 ○/✕'(가능 초록 · 불가 빨강) + 이유 한 줄(why — 그대로)
+function sigHTML(d){
+  const g = d.signal || {}, mk = (n, s) => `${n} <span class="${s.open ? "g" : "r"}">${s.open ? "○" : "✕"}</span>`;
+  return `<div class="sig"><div class="sig-big">${mk("롱", g.long || {})} <i>/</i> ${mk("숏", g.short || {})}</div><div class="sw">${esc(why(d))}</div></div>`;
+}
+// [새 디자인] 규칙 줄 두 개 — 옛 직감 거래 칸의 둘째·셋째 줄 그대로(신호등·4시간·밤 기준·지표일 / 롱·숏 선 가격 · 일주일·4시간 변동률). 오늘 지표일이면 그 조각만 노란 글씨
+function ruleHTML(d){
+  const g = d.signal || {}, L = g.long || {}, S = g.short || {};
+  const ox = v => `<b class="${v ? "g" : "r"}">${v ? "○" : "✕"}</b>`;
+  const rule = (n, s) => `${n} 신호등 ${ox(s.light)} · 4시간 ${ox(s.car)}`;
+  const line = (n, s) => s.lightLine && s.lightLine.price != null ? `${n} ${esc(s.lightLine.label)} <b class="mono">${num(s.lightLine.price, 0)}</b>` : `${n} —`;
+  return `<div class="line"><span>${rule("롱", L)}</span> · <span>${rule("숏", S)}</span> · <span>${g.night ? "밤 시간" : "밤 기준 " + esc(g.nightCut || "—")}</span> · `
+    + `<span${g.macroDay ? ' class="macro"' : ""}>${g.macroDay ? "오늘 지표일" + (g.macroNames && g.macroNames.length ? "(" + esc(g.macroNames.join(", ")) + ")" : "") : "지표일 아님"}</span></div>`
+    + `<div class="line"><span>${line("롱", L)}</span> · <span>${line("숏", S)}</span>`
+    + ` <span>(일주일 ${pct(g.chg7)} · 4시간 ${pct(g.chg4)})</span></div>`;
+}
+// [새 디자인 6-1] 자리 지도 — 옛 '지금 가격의 자리' 띠를 대신한다. 값은 그 띠가 쓰던 것 그대로(구간 = 요약 파일 · 지금 가격만 실시간 · 띠 양 끝 = 지금 가격 ± 같은 폭).
+// 위치 = (가격 − 띠 왼쪽 끝 값) ÷ (띠 오른쪽 끝 값 − 왼쪽 끝 값) · 0~100 밖은 끝에 붙인다. 표시 전용 — 판정에 쓰지 않는다.
+function mapPct(v, a, b){ const p = (v - a) / (b - a) * 100; return !(p > 0) ? 0 : p > 100 ? 100 : p; }
+const MAP_NAME = {b:"롱·숏 둘 다 가능", l:"롱 가능", s:"숏 가능", n:"쉬는 구간"};
+function mapHTML(d, cur){
+  const L = (d.signal || {}).long ? d.signal.long.zone : null, S = (d.signal || {}).short ? d.signal.short.zone : null;
+  if(cur == null) return `<div class="muted">가격 없음</div>`;
+  const gap = z => !z ? null : (cur > z.hi ? cur - z.hi : (cur < z.lo ? z.lo - cur : Math.min(cur - z.lo, z.hi - cur)));
+  const gs = [gap(L), gap(S)].filter(v => v != null);
+  const half = gs.length ? Math.min(cur * 0.03, Math.max(cur * 0.004, Math.max.apply(null, gs) * 1.8)) : cur * 0.01;
+  const a = cur - half, b = cur + half, at = v => mapPct(v, a, b), here = at(cur);
+  const cuts = [a, b].concat([L && L.lo, L && L.hi, S && S.lo, S && S.hi].filter(v => v != null && v > a && v < b)).sort((p, q) => p - q);
+  let segs = "";
+  for(let i = 0; i < cuts.length - 1; i++){
+    const lo = cuts[i], hi = cuts[i + 1], m = (lo + hi) / 2, x0 = at(lo), x1 = at(hi), w = x1 - x0; if(w <= 0) continue;
+    const inL = !!L && m >= L.lo && m <= L.hi, inS = !!S && m >= S.lo && m <= S.hi;
+    const cls = inL && inS ? "b" : inL ? "l" : inS ? "s" : "n", name = MAP_NAME[cls], need = name.length > 5 ? 30 : 20;
+    // 토막 이름 — 폭이 넉넉할 때만. '지금' 세로선이 지나가는 토막은 글씨를 선의 왼쪽(모자라면 오른쪽)으로 붙인다
+    let al = "", txt = w >= need ? name : "";
+    if(cls === "b") txt = w >= 40 ? `<em>${name}</em>` : "";      // 둘 다 가능한 토막 — 한 토막 가운데에 글자(세로선 위에 얹힌다)
+    else if(x0 < here && here < x1){ if(here - x0 >= need){ al = " al"; txt = name; } else if(x1 - here >= need){ al = " ar"; txt = name; } else txt = ""; }
+    segs += `<i class="${cls}${al}" style="left:${x0.toFixed(2)}%; width:${w.toFixed(2)}%">${txt}</i>`;
+  }
+  // 경계 가격 — 띠 아래 숫자. 양 끝은 항상 · 안쪽 경계는 서로(또는 끝 숫자와) 겹치지 않을 때만(정확한 값은 아래 '가능 구간' 숫자에 늘 있음)
+  let ends = `<span style="left:0">${num(a, 0)}</span>`, lastW = -99, lastP = -99;
+  cuts.slice(1, -1).forEach(v => {
+    const x = at(v), wide = x >= 9 && x <= 91 && x - lastW >= 8, phone = x >= 24 && x <= 76 && x - lastP >= 18;      // 숫자 하나의 폭 ≈ 넓은 화면 띠의 7% · 폰 띠의 15%
+    if(wide) lastW = x; if(phone) lastP = x;
+    if(wide || phone) ends += `<span${wide && phone ? "" : wide ? ' class="only-w"' : ' class="only-p"'} style="left:${x.toFixed(2)}%; transform:translateX(-50%)">${num(v, 0)}</span>`;
+  });
+  ends += `<span style="right:0">${num(b, 0)}</span>`;
+  // 밴드 끝 롱·숏 — 띠 아래 작은 줄 하나(띠 안에 들어오면 색 토막 · 띠 밖이면 값과 화살표 · 칼날이면 없음)
+  const be = d.bandEnd, caps = []; let blocks = "", lane = "";
+  if(be && be.name){
+    [["long", "밴드 끝 롱", be.bladeLong, "g"], ["short", "밴드 끝 숏", be.bladeShort, "r"]].forEach(([k, name, blade, ink]) => {
+      const z = be[k];
+      if(!z){ if(blade) caps.push(`<span>${name} — 칼날이라 없음</span>`); return; }
+      const lo = Math.max(a, z.lo), hi = Math.min(b, z.hi);
+      if(hi > lo){ blocks += `<i class="${k}" style="left:${at(lo).toFixed(2)}%; width:${(at(hi) - at(lo)).toFixed(2)}%"></i>`; caps.push(`<span><b class="${ink}">■</b> ${name}</span>`); }
+      else { const lft = z.hi <= a; caps.push(`<span>${lft ? "← " : ""}${name} ${num(z.lo, 0)} ~ ${num(z.hi, 0)}${lft ? "" : " →"}</span>`); }
+    });
+    if(caps.length) lane = `<div class="lane">${blocks}</div><div class="lane-cap">${caps.join("")}<span>밴드 끝 = 마감 봉 기준</span></div>`
+      + (be.tight ? `<div class="lane-cap"><span>밴드가 좁아 끝 자리가 겹침 — 이번엔 참고만</span></div>` : "");
+  }
+  const cap = (z, n, c) => `<span><b class="${c}">${n}</b> ${z ? num(z.lo, 1) + " ~ " + num(z.hi, 1) : "가능한 가격 없음"}</span>`;
+  const g = d.signal || {}, canL = sigOpen(d, "long"), canS = sigOpen(d, "short"), need = [];
+  if(!canS && S && cur > S.hi) need.push(`숏은 ${num(Math.floor(S.hi), 0)} 아래로`);
+  if(!canL && L && cur < L.lo) need.push(`롱은 ${num(Math.ceil(L.lo), 0)} 위로`);
+  const say = g.night ? "밤 시간 — 새 주문은 받지 않음" : canL && canS ? "지금은 롱·숏 둘 다 가능" : (canL || canS) ? `지금은 ${canL ? "롱" : "숏"}만 가능` + (need.length ? ` — ${need[0]} 와야 가능` : "")
+    : need.length ? `지금은 둘 다 안 됨 — ${need.join(", ")} 와야 가능` : "지금 받는 가격 구간이 없음";
+  const tag = here < 12 ? "left:0" : here > 88 ? "right:0" : `left:${here.toFixed(2)}%; transform:translateX(-50%)`;
+  return `<div class="map"><div class="map-h"><b>자리 지도</b><span>${esc(say)}</span></div>`
+    + `<div class="map-b"><span class="map-now" style="${tag}">지금 ${num(cur, 0)}</span><div class="map-pin" style="left:${here.toFixed(2)}%"></div><div class="track">${segs}</div></div>`
+    + `<div class="map-ends">${ends}</div>${lane}</div>`
+    + `<div class="cap">${cap(S, "숏 가능", "r")}${cap(L, "롱 가능", "g")}</div>`;
+}
+// [M17-3] 밴드 폭(%) — 요약 파일의 ind.bbw(숫자) 그대로 · BB 줄 끝에 ' · 폭 0.59%' · 회색 기본 · 문턱(0.7% 익절보다 좁음) 미만이면 노란 글씨만 · 값이 없으면 폭만 '—'
+const BBW_NARROW = 0.7;
+function bbwHTML(w){ const ok = typeof w === "number" && isFinite(w); return `<span class="${ok && w < BBW_NARROW ? "bbw-narrow" : "bbw"}"> · 폭 ${ok ? w.toFixed(2) + "%" : "—"}</span>`; }
+// 보조지표 — 관제탑 시세·지표 칸에 보이는 줄만(봉 · EMA200/이격도 · RSI(7) · BB 상/중/하 · 24h 고점/저점·폭)
+function indHTML(d, cur){
+  const I = d.ind; if(!I) return `<div class="muted">보조지표 자료 없음</div>`;
+  const row = (k, v, c) => `<div class="row${c ? " " + c : ""}"><span class="k">${k}</span><span class="v">${v}</span></div>`;
+  const dpc = x => cur ? " (" + pct((x - cur) / cur * 100) + ")" : "";
+  return row("봉 (KST)", esc(I.bar || "—"))
+    + row("EMA200 / 이격도", `${num(I.ema200, 1)} (${pct(I.emaGap)})`)
+    + row("RSI(7)", num(I.rsi, 2))
+    + row("BB 상 / 중 / 하 <small class='muted'>진행 중 봉 기준</small>", `${num(I.bbUp, 1)} / ${num(I.bbMid, 1)} / ${num(I.bbLo, 1)}${bbwHTML(I.bbw)}`, "bb")
+    + row("24h 고점", I.hi24 == null ? "—" : `${num(I.hi24, 0)}${dpc(I.hi24)} <small class="muted">${esc(I.hi24At || "")}</small>`)
+    + row("24h 저점 · 폭", I.lo24 == null ? "—" : `${num(I.lo24, 0)}${dpc(I.lo24)} <small class="muted">${esc(I.lo24At || "")}</small> · 폭 ${(I.hi24 && I.lo24) ? ((I.hi24 - I.lo24) / I.lo24 * 100).toFixed(2) + "%" : "—"}`);
+}
+// [새 디자인] 네 칸의 틀 — 작은 제목 / 큰 결론 한 줄 / 작은 보충 한 줄. 내용은 옛 한 줄 글에서 가져온다(요약 파일 값 그대로)
+function cell(k, v, s){ return `<div class="c-k">${k}</div><div class="c-v">${v}</div>` + (s ? `<div class="c-s">${s}</div>` : ""); }
+// [M17-2→M17-4] 판정 문구 여덟 가지는 요약 파일 값(say30·say60) 그대로 — 여기서는 색만: 더 크게·비슷하게 따라감 초록 · 반대로 감 빨강 · 나머지(조용함·혼자 움직임·혼자 크게 움직임·약하게 따라감) 회색
+function say30(s){ return !s ? "" : `<b class="${(s === "더 크게 따라감" || s === "비슷하게 따라감") ? "t-same" : s === "반대로 감" ? "t-opp" : "t-flat"}">${esc(s)}</b>`; }
+// 나스닥 칸 — 제목: 나스닥 지수와 변동률 · 큰 줄: 오늘 동조(따라감 초록) · 보충: 30분과 1시간(각자 요약 파일의 제 값·제 판정)
+function nasCell(y){
+  if(!y) return cell("나스닥", `<span class="c-note">나스닥 자료 없음</span>`, "");
+  const k = `나스닥 <span class="mono">${num(y.nasPx, 0)}</span> <span class="${y.nasChg > 0 ? "g" : y.nasChg < 0 ? "r" : "m"}">${pct(y.nasChg)}</span>`;
+  let v;
+  if(!y.open) v = `<span class="c-note">나스닥 쉬는 시간 — 지수 없음</span>`;
+  else if(y.day == null) v = `<span class="c-note">${y.dayWhy === "주말 뒤" ? "주말 뒤라 오늘 동조 계산 중" : "오늘 — (" + esc(y.dayWhy || "") + ")"}</span>`;
+  else v = `오늘 <span class="${y.dayName === "따라감" ? "t-tight" : "t-loose"}">${Number(y.day).toFixed(2)} ${esc(y.dayName)}</span>${y.big ? ` <small class="t-big">비트 출렁임 큼</small>` : ""}`;
+  const s = [["30분", y.btc30, y.nas30, y.say30], ["1시간", y.btc60, y.nas60, y.say60]].map(([nm, b, n, say]) =>
+    `<span class="ln">${nm} BTC ${pct(b)} / 나스닥 ${y.open ? pct(n) : "—"}${say ? " → " + say30(say) : ""}</span>`).join("");
+  return cell(k, v, s);
+}
+// [M17-1 ②③ · M17-4 ① · M17-6a] 흐름 칸 — 요약 파일의 struct.text 그대로(주의 문구 노란 글씨 · '뚜렷한 구조 없음' 회색). 글 끝의 꼬리(' · 지금 1시간 −1.5%')는 보충 줄로 · 15분 급변은 걸렸을 때(burst.on)만 보충 줄 끝에
+function flowCell(d){
+  const s = d && d.struct, b = d && d.burst, none = !s || !s.text || s.kind === "none";
+  const t = s && s.text ? String(s.text) : "—", m = t.match(/^(.*) · (지금 1시간 [^·]*)$/);
+  const sub = [m ? esc(m[2]) : "", (b && b.on && b.text) ? `<b class="f-warn">${esc(String(b.text).split(" — ")[0])}</b>` : ""].filter(Boolean).join(" · ");
+  return cell("흐름", `<span class="${none ? "f-none" : "f-warn"}">${esc(m ? m[1] : t)}</span>`, sub);
+}
+// [M17-5 · M17-8 → 새 디자인 보정 5] 바람 칸 — 요약 파일의 wind 값 그대로. 큰 줄 = "큰 ↑ +3.2% · 작은 ↓ −3.0%"
+//   (큰 = bigText 에서 기간 꼬리표 '(24시간)'과 12시간 괄호를 뗀 것 · 작은 = smallText 에서 '(3시간)'을 떼고 3시간 변동률을 붙인 것 — 그 % 는 '지금 할 일' 줄의 작은 바람 글(decision.minorText)에 서버가 적어 보낸 글자 그대로. [v20] 화면은 숫자를 따로 반올림하지 않는다(서버 글에 % 가 없으면 붙이지 않음)).
+//   보충 한 줄 = 해설 + 12시간 괄호. 뜻풀이(기간 · 참고 문구 · 기준 시각 · 큰=…·작은=…)는 눌렀을 때만 펼쳐진다. 방향 색: ↑ 초록 · ↓ 빨강 · 없음·옆 밝은 글씨. 값이 없으면 '바람 자료 부족'
+const WIND_DIR = {up:1, down:1, none:1, flat:1};
+function windCell(d){
+  const w = d && d.wind;
+  if(!w || !w.bigText || !w.smallText) return cell("바람", `<span class="c-note">바람 자료 부족</span>`, "");
+  const tone = v => Object.prototype.hasOwnProperty.call(WIND_DIR, v) ? v : "none";
+  const m12 = String(w.bigText).match(/\((12h[^)]*)\)/), big = String(w.bigText).replace("(24시간)", "").replace(/\s*\(12h[^)]*\)/, "");
+  const mp = ((d.decision && typeof d.decision.minorText === "string" ? d.decision.minorText : "").match(/^작은 바람 \S+ ([+−]?\d+(?:\.\d+)?%)/) || [])[1];      // [v20] 서버가 반올림해 적어 보낸 글(지금 할 일 줄과 같은 글)에서 % 글자만 그대로 꺼낸다
+  const small = String(w.smallText).replace("(3시간)", "") + (mp ? " " + mp : "");
+  const more = [w.note ? esc(w.note) : "", w.at ? esc(w.at) + " 기준" : ""].filter(Boolean).join(" · ");
+  return cell("바람", `<span class="w-${tone(w.big)}">${esc(big)}</span> <i>·</i> <span class="w-${tone(w.small)}">${esc(small)}</span>`,
+    [w.say ? esc(w.say) : "", m12 ? "(" + esc(m12[1]) + ")" : ""].filter(Boolean).join(" "))
+    + `<details class="w-more"><summary>뜻풀이</summary><p>큰 = 24시간 · 작은 = 3시간${more ? " · " + more : ""}</p>${w.help ? `<p>${esc(w.help)}</p>` : ""}</details>`;      // 기준 풀이(요약 파일 글 그대로)
+}
+// [새 디자인 보정 4 · 머리 영역] 큰 상태 글씨 · 상태 칩 · 응원 한 줄 — 요약 파일의 상태 종류(status.kind) · watch · 쉬는 시간 · 밤 시간 · 롱·숏 가능 여부만 읽는다.
+//   관제탑 화면의 큰 글씨(jdSay)·응원 글(JD_CHEER)과 같은 말이되 방향·가격·금액·수량·판 기록은 넣지 않는다(status.text 는 읽지 않는다). '지켜본 시간'은 요약 파일에 없어 watch 칩으로 대신한다
+const ST_WAIT = {waiting:1, canceling:1}, ST_HOLD = {holding:1, closing:1};
+const stIs = (m, k) => Object.prototype.hasOwnProperty.call(m, k);
+function stateText(d){
+  const k = String((d.status || {}).kind || ""), w = d.watch, t = d.tiles || {}, g = d.signal || {};
+  if(stIs(ST_WAIT, k)) return "주문 기다리는 중";
+  if(k === "settling") return "청산 확인 중";
+  if(stIs(ST_HOLD, k)) return "판 들고 있음";
+  if(w && w.alive === false) return "watch 꺼짐 — 지켜보기 멈춤";
+  if(t.rest) return "쉬는 중 — " + (t.restUntil ? t.restUntil + "부터 가능" : "오늘은 여기까지");
+  if(g.night) return "밤 시간 — 새 주문 쉬는 중";
+  return "자리 찾는 중";
+}
+const CHEER = {idle:"자리가 올 때까지 기다리는 것도 매매다.", blocked:"오늘은 종이로. 지키는 날이 버는 날을 만든다.", waiting:"걸어 뒀으면 기다린다. 쫓아가지 않는다.", holding:"계획대로. 익절도 손절도 이미 걸려 있다."};
+function cheerText(d){
+  const k = String((d.status || {}).kind || ""), t = d.tiles || {}, g = d.signal || {};
+  if(stIs(ST_WAIT, k)) return CHEER.waiting;
+  if(stIs(ST_HOLD, k)) return CHEER.holding;
+  if(k === "settling" || t.rest) return "";
+  return (g.night || (!sigOpen(d, "long") && !sigOpen(d, "short"))) ? CHEER.blocked : CHEER.idle;
+}
+function headPaint(d){
+  const g = d.signal || {}, ox = k => { const o = sigOpen(d, k); return `<span class="${o ? "g" : "r"}">${o ? "○" : "✕"}</span>`; };
+  $("state").textContent = stateText(d); $("cheer").textContent = cheerText(d);
+  $("chip-sig").innerHTML = `롱 ${ox("long")} · 숏 ${ox("short")}` + (g.night ? " · 밤" : "");
+  const w = d.watch, c = $("chip-watch");
+  c.textContent = "watch " + (w ? (w.alive ? "돌고 있음" : "꺼져 있음") : "—"); c.dataset.tone = w ? (w.alive ? "ok" : "bad") : "";
+}
+// [M17-5b] BB 위치 칸 — 요약 파일의 bb 값 그대로(위치 · 상단·하단까지 % · 판정 문구 · 갱신 시각). 위치 글자는 BB 색(파랑). 값이 없으면 'BB 위치 자료 부족'
+function bbCell(d){
+  const b = d && d.bb;
+  if(!b || !b.posText || !b.upText || !b.loText) return cell("BB 위치", `<span class="c-note">BB 위치 자료 부족</span>`, "");
+  return cell("BB 위치", `<span class="bl">${esc(b.posText)}</span>`, `${esc(b.upText)} · ${esc(b.loText)}` + (b.say ? ` · ${esc(b.say)}` : "") + (b.at ? ` <small>${esc(b.at)} 기준</small>` : ""));
+}
+// [M17-7 사령관 지시] 지금 할 일 한 줄 — 요약 파일의 decision 값 그대로(대분류 › 중분류 › 할 일 · 칼날이면 할 일만). 빠진 칸·자리 완성 글은 작은 글씨 · 끝에 '15분봉 HH:MM 마감 기준'
+// 값이 없으면 '지금 할 일 자료 부족' · 소리·알림 없음(보기 전용 페이지)
+const DO_TONE = {long:1, short:1, rest:1, knife:1};
+// [M17-7a] 띠 전체가 색 상자(doBox — 관제탑 화면 jdDoBox 와 같은 규칙) · 자리 완성은 이 페이지를 연 동안 봉마다 한 번 깜빡임(doFlashKey — 저장소 안 씀)
+function doBox(z){
+  if(!z || !z.action) return "none";
+  if(z.knife || z.tone === "knife") return "knife";
+  const L = z.ladder || null;
+  if(L && L.stage === "done" && (L.side === "롱" || L.side === "숏")) return L.side === "롱" ? "long-done" : "short-done";
+  return z.tone === "long" || z.tone === "short" ? z.tone : "rest";
+}
+let doFlashKey = null;
+function doLine(d){
+  const z = d && d.decision;
+  if(!z || !z.action) return `<span class="do-k">지금 할 일</span><span class="do-path">지금 할 일 자료 부족</span>`;
+  const tone = Object.prototype.hasOwnProperty.call(DO_TONE, z.tone) ? z.tone : "rest";
+  const act = `<b class="do-act do-${tone}">${esc(z.action)}</b>`, L = z.ladder || null;
+  return `<span class="do-k">지금 할 일</span><span class="do-path">${z.knife ? act : `${esc(z.majorText || z.major || "—")}<i>›</i>${esc(z.minorText || z.minor || "—")}<i>›</i>${act}`}</span>`      // [M17-8 4-1] 퍼센트 붙은 보여 주기 글(없으면 옛 글)
+    + (L && L.missText && !z.knife ? `<small>${esc(L.missText)}</small>` : "") + (z.alert ? `<small>알림 · ${esc(z.alert)}</small>` : "")
+    + (z.at ? `<small class="do-at">15분봉 ${esc(z.at)} 마감 기준</small>` : "")
+    + (z.help && !z.knife ? `<small class="do-help">${esc(z.help)}</small>` : "");      // [M17-8] 눌림 자리 뜻 한 줄
+}
+// [M17-3 · 3-1] 30분 그림의 원천 = 체결가(last price) 1분봉 — 아래 lp 함수 4개는 관제탑 화면(index.html)과 글자까지 같다. 그림에만 쓴다(큰 숫자는 그대로 표시가 흐름)
+function lpSeed(rows, now, bars){        // 공개 1분봉(체결가) → 그림 점. 봉 하나 = 시가 → (양봉이면 저가 → 고가 · 음봉이면 고가 → 저가) → 종가 — 선이 그 1분의 실제 고가·저가를 지나가게. 진행 중 봉은 지금(now)까지만 · bars 에 봉별 고가·저가를 적어 둠
+  const add = [];
+  (Array.isArray(rows) ? rows : []).forEach(x => {
+    if(!Array.isArray(x)) return;
+    const t = Number(x[0]), o = Number(x[1]), h = Number(x[2]), l = Number(x[3]), c = Number(x[4]), T = Math.min(Number(x[6]), now);
+    if(![t, o, h, l, c, T].every(v => isFinite(v) && v > 0) || !(t < T) || !(h >= l)) return;
+    const b = bars[t]; bars[t] = {t:t, h:b ? Math.max(b.h, h) : h, l:b ? Math.min(b.l, l) : l};
+    const d = (T - t) / 3, up = c >= o;
+    add.push([t, o], [t + d, up ? l : h], [t + 2 * d, up ? h : l], [T, c]);
+  });
+  return add;
+}
+function lpTick(pts, bars, k, now){      // 실시간 1분봉 한 번(k = {t, o, h, l, c}) → 끝점을 옮기고, 두 갱신 사이에 지나간 꼬리(새 고가·저가)도 점으로 남긴다. 값이 이상하면 false(아무것도 안 바꿈)
+  const t = Number(k && k.t), o = Number(k && k.o), h = Number(k && k.h), l = Number(k && k.l), c = Number(k && k.c);
+  if(![t, o, h, l, c].every(v => isFinite(v) && v > 0) || !(h >= l)) return false;
+  const b = bars[t], n0 = pts.length, ph = b ? b.h : o, pl = b ? b.l : o;
+  const cont = !!b || (n0 > 0 && now - pts[n0 - 1][0] < 2000);      // 처음 보는 봉인데 바로 앞 점이 없으면(막 연결됨) 꼬리를 지금 자리에 찍지 않는다 — 그 봉의 고가·저가는 언제 것인지 모름
+  if(cont && h > ph && h > c) pts.push([now - 1, h]);
+  if(cont && l < pl && l < c) pts.push([now - 1, l]);
+  bars[t] = {t:t, h:b ? Math.max(b.h, h) : h, l:b ? Math.min(b.l, l) : l};
+  const n = pts.length, q = n ? pts[n - 1] : null;
+  if(q && q[2] && now - q[2] < 1000) pts[n - 1] = [now, c, q[2]]; else pts.push([now, c, now]);      // 1초에 점 하나(그 안의 갱신은 끝점만 옮김)
+  return true;
+}
+function lpHiLo(bars, tb){               // 그림 구간(tb = 30분 전을 분 단위로 내린 시각 ~ 지금)의 실제 최고·최저 — 1분봉 고가·저가 기준. 지난 봉을 다 못 받았으면 null(숫자 대신 '—')
+  let hi = -Infinity, lo = Infinity, first = Infinity;
+  Object.keys(bars).forEach(key => { const b = bars[key]; if(b.t >= tb){ if(b.h > hi) hi = b.h; if(b.l < lo) lo = b.l; if(b.t < first) first = b.t; } });
+  return (first <= tb + 60000 && hi >= lo) ? {hi:hi, lo:lo} : null;
+}
+function lpTrim(pts, bars, t0){ let i = 0; while(i < pts.length && pts[i][0] < t0) i++; if(i) pts.splice(0, i); Object.keys(bars).forEach(key => { if(bars[key].t < t0) delete bars[key]; }); }
+// 30분 가격 그림 — [사령관 지시 12-23 · 시안대로] 바탕은 판과 같은 색(칠하지 않음) · 롱·숏 가능 구간은 옅은 띠(8%) + 경계선 1px — 둘 다 가능한 곳은 칠하지 않고 구석에 작은 글자만 ·
+// BB 는 파란 점선 · 가격 선(체결가)은 밝은 색 2px · 끝에 점 하나 · 지금 가격 꼬리표는 그림 안쪽 오른쪽 끝. 최고·최저·시간 눈금은 그림 아래 한 줄(footHTML)로 옮겼다.
+// 그림이 쓰는 값(체결가 점 · 1분봉 고가·저가 · 요약 파일의 구간·BB)과 세로 눈금 계산은 그대로다
+function paintChart(cv, pts, bars, d, now, live){
+  if(!cv || !cv.getContext) return;
+  const w = cv.clientWidth, h = cv.clientHeight; if(!w || !h) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2), W = Math.round(w * dpr), H = Math.round(h * dpr);
+  if(cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
+  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  const t0 = now - SPAN_MS, tb = Math.floor(t0 / 60000) * 60000, padR = 8, padT = 10, padB = 10, gw = w - padR, gh = h - padT - padB;
+  const sans = "600 12px 'IBM Plex Sans KR', system-ui, sans-serif";
+  const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || "#888";
+  const P = pts.filter(p => p[0] >= tb); g.textBaseline = "middle";      // tb = 그림 구간의 첫 1분봉이 열린 시각 — 선과 최고·최저가 같은 구간을 본다
+  if(P.length < 2){ g.fillStyle = css("--muted"); g.font = sans; g.textAlign = "center"; g.fillText("가격을 받는 중…", w / 2, h / 2); return; }
+  const last = P[P.length - 1][1];
+  let mn = Infinity, mx = -Infinity; P.forEach(p => { if(p[1] < mn) mn = p[1]; if(p[1] > mx) mx = p[1]; });
+  const hl = lpHiLo(bars, tb); if(hl){ mn = Math.min(mn, hl.lo); mx = Math.max(mx, hl.hi); }
+  const minSpan = last * 0.003; if(mx - mn < minSpan){ const c = (mx + mn) / 2; mn = c - minSpan / 2; mx = c + minSpan / 2; }
+  const padV = (mx - mn) * 0.14; mn -= padV; mx += padV;
+  const X = t => (t - t0) / SPAN_MS * gw, Y = v => padT + (mx - v) / (mx - mn) * gh;
+  // 롱·숏 가능 구간 — 옅은 띠(8%) + 경계선 1px. 둘이 겹치는 곳(둘 다 가능)은 칠하지 않는다
+  const sg = (d && d.signal) || {};
+  const span = z => { if(!z) return null; const y1 = Math.max(0, Y(z.hi)), y2 = Math.min(h, Y(z.lo)); return y2 > y1 ? [y1, y2] : null; };
+  const rS = span(sg.short && sg.short.zone), rL = span(sg.long && sg.long.zone);
+  const both = rS && rL && Math.min(rS[1], rL[1]) > Math.max(rS[0], rL[0]) ? [Math.max(rS[0], rL[0]), Math.min(rS[1], rL[1])] : null, used = [];      // used = 왼쪽 구석에 쓴 구간 이름의 높이(BB 이름표가 비켜 가게)
+  const band = (r, ink, name) => { if(!r) return;
+    const parts = (both ? [[r[0], Math.min(r[1], both[0])], [Math.max(r[0], both[1]), r[1]]] : [r]).filter(q => q[1] - q[0] > 0.5);
+    g.fillStyle = css(ink); g.globalAlpha = .08; parts.forEach(q => g.fillRect(0, q[0], w, q[1] - q[0]));
+    g.globalAlpha = .5; g.strokeStyle = css(ink); g.lineWidth = 1;
+    r.forEach(y => { if(y > 0.5 && y < h - 0.5){ g.beginPath(); g.moveTo(0, Math.round(y) + .5); g.lineTo(w, Math.round(y) + .5); g.stroke(); } });
+    g.globalAlpha = 1;
+    const big = parts.slice().sort((p, q) => (q[1] - q[0]) - (p[1] - p[0]))[0];
+    if(big && big[1] - big[0] >= 18){ g.fillStyle = css(ink); g.font = sans; g.textAlign = "left"; g.fillText(name, 8, big[0] + 11); used.push(big[0] + 11); } };
+  band(rS, "--short", "숏 가능"); band(rL, "--long", "롱 가능");
+  if(both && both[1] - both[0] >= 18){ g.fillStyle = css("--muted"); g.font = sans; g.textAlign = "left"; g.fillText("롱·숏 가능", 8, both[0] + 11); used.push(both[0] + 11); }
+  // 지금 가격 꼬리표 자리(그림 안쪽 오른쪽 끝 · 점 위, 자리가 없으면 아래) — BB 이름표가 비켜 가게 먼저 잡는다
+  const ex = X(P[P.length - 1][0]), ey = Y(last);
+  const mono = "600 12px 'IBM Plex Mono', ui-monospace, monospace", tagText = last.toLocaleString("en-US", {minimumFractionDigits:1, maximumFractionDigits:1});
+  g.font = mono; const tagW = g.measureText(tagText).width + 14, tagX = w - tagW - 2, tagY = ey - 20 < 10 ? ey + 20 : ey - 20;
+  const I = d && d.ind;
+  if(I && I.bbUp && I.bbMid && I.bbLo) [["상단", I.bbUp, 1], ["중간", I.bbMid, .5], ["하단", I.bbLo, 1]].forEach(([nm, v, al]) => {
+    const y = Y(v); if(y < 2 || y > h - 2) return;
+    g.strokeStyle = css("--blue"); g.lineWidth = 1; g.setLineDash([3, 6]); g.globalAlpha = al; g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+    const label = "BB " + nm + " " + Math.round(v).toLocaleString("en-US"); g.font = sans; const tw = g.measureText(label).width + 10, ly = Math.min(h - 10, Math.max(10, y - 10));
+    // 이름표 자리 — 가격 선과 덜 겹치는 쪽: 선의 오른쪽 끝이 가까우면 왼쪽으로(왼쪽 구석의 구간 이름과 같은 높이면 그 옆으로) · 아니면 오른쪽 끝(지금 가격 꼬리표와 같은 높이면 그 왼쪽)
+    const nearEnd = Math.abs(ly - ey) < 26 || Math.abs(ly - tagY) < 20, nearStart = Math.abs(ly - Y(P[0][1])) < 26;
+    const lx = nearEnd && !nearStart ? (used.some(u => Math.abs(u - ly) < 16) ? 84 : 8) : Math.abs(ly - tagY) < 20 ? tagX - tw - 6 : w - tw - 2;
+    g.fillStyle = css("--panel"); g.globalAlpha = .88; g.fillRect(lx, ly - 8, tw, 16); g.globalAlpha = 1; g.fillStyle = css("--blue"); g.textAlign = "left"; g.fillText(label, lx + 5, ly);
+  });
+  g.beginPath(); P.forEach((p, i) => { const x = Math.max(0, X(p[0])), y = Y(p[1]); if(i) g.lineTo(x, y); else g.moveTo(x, y); });
+  g.strokeStyle = css("--fg"); g.lineWidth = 2; g.lineJoin = "round"; g.lineCap = "round"; g.stroke();
+  g.fillStyle = live ? css("--warn") : css("--muted"); g.beginPath(); g.arc(ex, ey, 4, 0, Math.PI * 2); g.fill();      // 끝 점 — 지금 가격(노랑) · 흐름이 끊겼으면 회색
+  g.fillStyle = css("--warn"); g.fillRect(tagX, tagY - 9, tagW, 18);
+  g.font = mono; g.textAlign = "left"; g.fillStyle = css("--warn-ink"); g.fillText(tagText, tagX + 7, tagY);
+}
+// 그림 아래 한 줄 — "30분 전 · 최저 46,909 · 최고 47,193 · 지금". 최고·최저 = 그 30분의 실제 값(체결가 1분봉 고가·저가 · lpHiLo — 전에 그림 오른쪽에 쓰던 값 그대로) · 못 구하면 '—'
+function footHTML(bars, now){
+  const hl = lpHiLo(bars, Math.floor((now - SPAN_MS) / 60000) * 60000), t = v => hl ? Math.round(v).toLocaleString("en-US") : "—";
+  return `<span>30분 전</span><span>최저 <b>${t(hl && hl.lo)}</b></span><span>최고 <b>${t(hl && hl.hi)}</b></span><span>지금</span>`;
+}
+// ── 상태 ──
+const V = {doc:null, lastMin:0, live:null, liveAt:0, rest:null, restAt:0, pts:[], bars:{}, kAt:0, seedAt:0, base:null, started:Date.now(), restTimer:null};      // pts·bars = 30분 그림(체결가 1분봉) · live·rest = 큰 숫자
+function paintAge(){
+  const el = $("chip-age"); if(!el) return;
+  const [tone, text] = V.doc ? ageState(Date.now() - V.doc.at) : (Date.now() - V.started > 60000 ? ageState(null) : ["", "자료를 읽는 중…"]);
+  el.dataset.tone = tone; el.textContent = text;
+}
+function pxHTML(p){ const t = num(p, 1), i = t.lastIndexOf("."); return i < 0 ? t : t.slice(0, i) + `<span class="dec">${t.slice(i)}</span>`; }      // 큰 가격 — 소수 자리만 작은 회색 글씨(값은 그대로)
+function paintPrice(){
+  const now = Date.now(), k = pickPrice(now, V.live, V.liveAt, V.rest, V.restAt, V.doc), el = $("px");
+  if(!el) return;
+  el.innerHTML = k.p == null ? "—" : pxHTML(k.p);
+  $("px-src").textContent = k.src; $("px-src").dataset.st = k.st;
+  paintChart($("chart"), V.pts, V.bars, V.doc, now, now - V.kAt < LIVE_OK_MS);      // [M17-3 · 3-1] 그림은 체결가 흐름(점 색 = 그 흐름이 살아 있는지)
+  $("chart-foot").innerHTML = footHTML(V.bars, now);      // 그림 아래 한 줄 — 30분 전 · 최저 · 최고 · 지금
+  if(V.doc) $("bar").innerHTML = mapHTML(V.doc, k.p);
+  if(V.doc) $("ind").innerHTML = indHTML(V.doc, k.p);
+}
+function render(){
+  const d = V.doc; paintAge(); if(!d) return;
+  try{ headPaint(d); }catch(e){}      // [새 디자인 보정 4] 머리 영역 — 그리다 실패해도 아래는 그대로
+  const wd = d.width || {}; $("width").textContent = wd.pct == null ? "" : `24시간 폭 ${Number(wd.pct).toFixed(1)}%(${wd.band || "—"}) → 권장 익절 ${wd.recTp == null ? "—" : wd.recTp}%`;
+  $("sig").innerHTML = sigHTML(d);
+  $("rule").innerHTML = ruleHTML(d);
+  $("wind").innerHTML = windCell(d);
+  try{ $("bbpos").innerHTML = bbCell(d); }catch(e){}      // [M17-5b] BB 위치 칸 — 그리다 실패해도 아래는 그대로
+  $("flow").innerHTML = flowCell(d);
+  $("nas").innerHTML = nasCell(d.sync);
+  try{ $("do").innerHTML = doLine(d); const z = d.decision, b = doBox(z), c = $("do-card"); c.dataset.box = b; if(b === "long-done" || b === "short-done"){ const k = (z.bar || "") + "|" + ((z.ladder || {}).side || ""); if(k !== doFlashKey){ doFlashKey = k; c.classList.remove("do-flash"); void c.offsetWidth; c.classList.add("do-flash"); } } }catch(e){}      // [M17-7] 지금 할 일 줄
+  paintPrice();
+}
+// ── 자료 읽기 — 분마다 이름이 다른 파일(tv/<분>.json)을 새것부터 · 없으면 tower_view.json(예비) ──
+async function getJSON(url){
+  try{ const r = await fetch(url, {cache:"no-store", credentials:"omit"}); if(!r.ok) return null; return await r.json(); }catch(e){ return null; }
+}
+async function poll(){
+  if(!V.base){ paintAge(); return; }
+  const top = Math.floor((Date.now() - READY_MS) / MIN_MS);
+  let got = null;
+  for(let m = top; m > Math.max(V.lastMin, top - ROLL_BACK); m--){
+    const d = await getJSON(V.base + "tv/" + m + ".json");
+    if(d && d.at){ got = d; V.lastMin = m; break; }
+  }
+  if(!got && !V.doc){ const d = await getJSON(V.base + "tower_view.json?t=" + Date.now()); if(d && d.at) got = d; }
+  if(got && (!V.doc || got.at >= V.doc.at)) V.doc = got;
+  render();
+}
+// ── 실시간 가격 — ① 웹소켓(관제탑과 같은 주소) ② 막히면 공개 가격 주소 2초마다 ③ 둘 다 안 되면 요약 파일 가격 · 오류 창 없음 ──
+// ── [M17-3 · 3-1] 30분 그림 — 체결가 1분봉: ① 지난 30분은 공개 1분봉 주소 ② 실시간 1분봉 흐름(웹소켓) ③ 흐름이 10초 넘게 조용하면 ①을 5초마다 다시 ──
+async function seed(){                    // 지난 30분을 공개 1분봉으로 통째로 다시 채운다
+  V.seedAt = Date.now();
+  const k = await getJSON(SEED_URL); if(!Array.isArray(k)) return;
+  const bars = {}, add = lpSeed(k, Date.now(), bars); if(add.length){ V.pts = add; V.bars = bars; }
+  lpTrim(V.pts, V.bars, Date.now() - SPAN_MS - 120000);
+}
+function chartMsg(m){ const now = Date.now(); if(lpTick(V.pts, V.bars, m.k, now)){ V.kAt = now; lpTrim(V.pts, V.bars, now - SPAN_MS - 120000); } }
+function chartTick(){ if(Date.now() - V.kAt > 10000 && Date.now() - V.seedAt >= 5000) seed(); }
+function restTick(){
+  if(V.live != null && Date.now() - V.liveAt < LIVE_OK_MS) return;          // 실시간이 오면 쉬기
+  getJSON(REST_URL).then(j => { const p = j && Number(j.price); if(p > 0){ V.rest = p; V.restAt = Date.now(); } });
+}
+function liveMsg(m){ const p = Number(m.p); if(p > 0){ V.live = p; V.liveAt = Date.now(); } }
+function openWs(url, onMsg){              // 웹소켓 여는 곳은 여기 하나 — 받기만 한다(보내는 것 없음). 끊기면 30초 뒤 다시
+  let ws;
+  try{ ws = new WebSocket(url); }catch(e){ setTimeout(() => openWs(url, onMsg), 60000); return; }
+  ws.onmessage = ev => { try{ onMsg(JSON.parse(ev.data)); }catch(e){} };
+  ws.onerror = () => {};
+  ws.onclose = () => { setTimeout(() => openWs(url, onMsg), 30000); };
+}
+function start(){
+  V.base = feedBase(location);
+  seed(); openWs(WS_URL, liveMsg); openWs(KWS_URL, chartMsg);
+  setInterval(restTick, REST_MS); setInterval(chartTick, 5000);
+  poll(); setInterval(poll, POLL_MS);
+  setInterval(paintAge, 5000); setInterval(paintPrice, 1000);
+}
+if(typeof document !== "undefined" && document.getElementById("price-card")) start();
+</script>
+</body>
+</html>
